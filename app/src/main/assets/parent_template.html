@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Индивидуальный календарь вакцинации — @doc_bezrukova</title>
+<style>
+  :root {
+    --bg: #FAF5EE;
+    --card: #FFFDF9;
+    --ink: #4E3B31;
+    --ink-soft: #7A6356;
+    --line: #E5D9CE;
+
+    /* Sage green — Нац. календарь / Бесплатно */
+    --sage-bg: #DCECD9;
+    --sage-deep: #9FC0A0;
+    --sage-text: #274A2C;
+
+    /* Soft coral-blush — Сверх календаря / Платно */
+    --blush-bg: #F9DCD5;
+    --blush-deep: #DF9E90;
+    --blush-text: #85382B;
+
+    --done-ring: #2B7A3E;
+    --done-bg: #E1F3E5;
+    --shadow: 0 10px 30px rgba(78, 59, 49, 0.07);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .wrap {
+    max-width: 1340px;
+    margin: 0 auto;
+    padding: 18px 16px 64px;
+  }
+
+  /* DOCTOR EDITOR PANEL */
+  .editor-bar {
+    background: #F3EAE0;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+  }
+  body.parent-mode .editor-bar { display: none !important; }
+
+  .editor-bar-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .editor-bar-top h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 8px 12px; border-radius: 11px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+    transition: background 0.12s ease;
+  }
+  .btn:hover { background: #EFE5DA; }
+  .btn-primary { background: var(--ink); color: #FFFDF9; border-color: var(--ink); }
+  .btn-primary:hover { background: #3A2B23; }
+  .btn-blush { background: var(--blush-bg); border-color: var(--blush-deep); color: var(--blush-text); }
+  .btn-sage { background: var(--sage-bg); border-color: var(--sage-deep); color: var(--sage-text); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 9px; }
+
+  .editor-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+  }
+  .field label {
+    display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--ink-soft); margin-bottom: 4px;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); color: var(--ink); font-family: inherit; font-size: 14px;
+    transition: opacity 0.15s ease, background 0.15s ease;
+  }
+  .field input:disabled, .field textarea:disabled, .field select:disabled {
+    background: #EDE6DF;
+    color: #A69589;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+  .field textarea { resize: vertical; min-height: 56px; }
+
+  .scale-bar {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed #D8C9BC;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .scale-hint { font-size: 12px; color: var(--ink-soft); }
+
+  /* PARENT MODE TOP BAR */
+  .parent-toolbar {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+    background: #F4ECE2;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px;
+  }
+  body.parent-mode .parent-toolbar { display: flex; }
+  .parent-hint { font-size: 13px; color: var(--ink); font-weight: 600; }
+
+  /* MAIN SHEET */
+  .sheet {
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 24px;
+    padding: 26px;
+    box-shadow: var(--shadow);
+  }
+
+  .sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1.5px solid var(--line);
+  }
+  .head-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: 680px;
+  }
+  .head-svg { width: 72px; height: 72px; flex-shrink: 0; }
+  .kicker {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    background: var(--blush-bg); color: var(--blush-text);
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .sheet-head h1 { margin: 0 0 4px; font-size: 25px; line-height: 1.2; }
+  .sheet-head p { margin: 0; color: var(--ink-soft); font-size: 13.5px; }
+
+  .patient-badge {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 16px;
+    min-width: 270px;
+    max-width: 390px;
+    font-size: 13px;
+  }
+  .patient-badge div { margin: 2px 0; }
+
+  /* LEGEND */
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 16px 0 14px;
+  }
+  .legend-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .chip-nat { background: var(--sage-bg); border-color: var(--sage-deep); color: var(--sage-text); }
+  .chip-extra { background: var(--blush-bg); border-color: var(--blush-deep); color: var(--blush-text); }
+  .chip-split {
+    background: var(--card);
+    border-color: #C7B4A8;
+    color: var(--ink);
+  }
+  .split-swatch {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid #A99386;
+    background: linear-gradient(135deg, #D5E9D5 0%, #D5E9D5 46%, #8F7668 46%, #8F7668 54%, #F7CBC2 54%, #F7CBC2 100%);
+    flex-shrink: 0;
+  }
+  .chip-info { background: var(--bg); border-color: var(--line); color: var(--ink-soft); }
+
+  /* TOP SYNCHRONIZED HORIZONTAL SCROLLBAR */
+  .top-scroll-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+    height: 16px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+  }
+  .top-scroll-inner {
+    height: 1px;
+  }
+  .top-scroll-wrap::-webkit-scrollbar,
+  .matrix-scroll::-webkit-scrollbar {
+    height: 10px;
+  }
+  .top-scroll-wrap::-webkit-scrollbar-track,
+  .matrix-scroll::-webkit-scrollbar-track {
+    background: #F0E6DA;
+    border-radius: 999px;
+  }
+  .top-scroll-wrap::-webkit-scrollbar-thumb,
+  .matrix-scroll::-webkit-scrollbar-thumb {
+    background: #C2ADA0;
+    border-radius: 999px;
+  }
+  .top-scroll-wrap::-webkit-scrollbar-thumb:hover,
+  .matrix-scroll::-webkit-scrollbar-thumb:hover {
+    background: #9B8374;
+  }
+
+  .mobile-switch { display: none; gap: 6px; }
+  .mobile-switch button.active { background: var(--ink); color: #FFFDF9; border-color: var(--ink); }
+
+  /* MATRIX TABLE */
+  .matrix-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #FFFDFB;
+  }
+  table.matrix {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 900px;
+    font-size: 12px;
+  }
+  table.matrix th, table.matrix td {
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 6px 4px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  table.matrix th:last-child, table.matrix td:last-child { border-right: none; }
+  table.matrix tr:last-child td { border-bottom: none; }
+
+  table.matrix thead tr.age-row th {
+    background: #F6EDE3;
+    color: var(--ink);
+    font-weight: 700;
+    min-width: 74px;
+    padding: 8px 5px;
+    position: relative;
+    user-select: none;
+  }
+  th.col-header-edit {
+    cursor: grab;
+    transition: background 0.12s ease, box-shadow 0.12s ease;
+  }
+  th.col-header-edit:active { cursor: grabbing; }
+  th.col-header-edit:hover { background: #EDE0D2 !important; }
+  th.col-header-edit.col-drag-over {
+    background: #E5D4C3 !important;
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+  body.parent-mode th.col-header-edit { cursor: default; }
+  body.parent-mode th.col-header-edit:hover { background: #F6EDE3 !important; }
+
+  .age-subdate {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+  .col-grip {
+    display: block;
+    font-size: 10px;
+    color: #9F8777;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+  body.parent-mode .col-grip,
+  body.parent-mode th.col-add-th,
+  body.parent-mode td.col-add-td { display: none; }
+
+  th.col-add-th {
+    background: #FAF3EB !important;
+    min-width: 42px !important;
+    cursor: pointer;
+    color: var(--ink-soft);
+    font-size: 17px;
+  }
+  th.col-add-th:hover { background: #EFE3D5 !important; color: var(--ink); }
+
+  /* STICKY FIRST COLUMN */
+  table.matrix th.col-name, table.matrix td.col-name {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    text-align: left;
+    padding: 8px 11px;
+    min-width: 192px;
+    max-width: 222px;
+    background: #FFFDF9;
+    box-shadow: 2px 0 6px rgba(78,59,49,0.05);
+  }
+  table.matrix thead th.col-name { background: #F3E9DE; z-index: 4; }
+  .inf-title { font-weight: 700; font-size: 13px; color: var(--ink); display: block; }
+  .inf-sub { font-size: 10.5px; color: var(--ink-soft); display: block; margin-top: 1px; }
+
+  tr.section-divider td {
+    text-align: left !important;
+    padding: 7px 14px !important;
+    font-weight: 800;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  tr.section-divider.is-nat td { background: #EAF3EA; color: var(--sage-text); }
+  tr.section-divider.is-extra td { background: #FCEBE6; color: var(--blush-text); }
+
+  /* MATRIX CELLS & DRAG-N-DROP */
+  td.cell-slot {
+    cursor: pointer;
+    transition: background 0.12s ease, outline 0.12s ease;
+    position: relative;
+    height: 66px;
+    padding: 4px !important;
+  }
+  td.cell-slot:hover { background: #F8F1E8; }
+  td.cell-slot.drag-over {
+    background: #EFE4D6 !important;
+    outline: 2px dashed var(--ink);
+    outline-offset: -3px;
+  }
+  body.parent-mode td.cell-slot.is-empty { cursor: default; }
+  body.parent-mode td.cell-slot.is-empty:hover { background: transparent; }
+
+  .cell-pill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    width: 100%;
+    padding: 4px 4px;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 12px;
+    line-height: 1.12;
+    border: 1.5px solid transparent;
+    user-select: none;
+  }
+  .cell-pill[draggable="true"] { cursor: grab; }
+  .cell-pill[draggable="true"]:active { cursor: grabbing; opacity: 0.65; }
+
+  .cell-pill.is-free {
+    background: var(--sage-bg);
+    border-color: var(--sage-deep);
+    color: var(--sage-text);
+  }
+  .cell-pill.is-paid {
+    background: var(--blush-bg);
+    border-color: var(--blush-deep);
+    color: var(--blush-text);
+  }
+  /* DIAGONAL SPLIT CELL (Green / Coral-Red) */
+  .cell-pill.is-both {
+    background: linear-gradient(135deg, #D8EBD8 0%, #D8EBD8 48.5%, #8F7668 48.5%, #8F7668 51.5%, #F8CFC6 51.5%, #F8CFC6 100%);
+    border-color: #B49A8D;
+    color: #3B2820;
+  }
+  .cell-pill.is-both .pill-code {
+    background: rgba(255, 253, 249, 0.9);
+    padding: 1px 5px;
+    border-radius: 6px;
+  }
+
+  .cell-pill.is-done {
+    box-shadow: inset 0 0 0 2px var(--done-ring);
+  }
+
+  .pill-sub {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9.5px;
+    font-weight: 700;
+    margin-top: 2px;
+    opacity: 0.92;
+  }
+  .drug-mini {
+    font-size: 8.5px;
+    font-weight: 600;
+    max-width: 78px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(255, 253, 249, 0.8);
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .done-date-badge {
+    font-size: 8.5px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--done-ring);
+    color: #FFFDF9;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  /* MOBILE CARD VIEW */
+  .mobile-cards { display: none; gap: 10px; flex-direction: column; }
+  .m-card {
+    border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #FFFDFB;
+  }
+  .m-card.is-nat { border-left: 4px solid #88A98B; }
+  .m-card.is-extra { border-left: 4px solid #D99B89; background: #FFFBF9; }
+  .m-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .m-doses { display: flex; flex-wrap: wrap; gap: 6px; }
+  .m-dose-btn {
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px;
+    font-size: 12px; font-weight: 600; background: var(--bg); color: var(--ink); cursor: pointer;
+    text-align: left;
+  }
+  .m-dose-btn.is-free { background: var(--sage-bg); border-color: var(--sage-deep); color: var(--sage-text); }
+  .m-dose-btn.is-paid { background: var(--blush-bg); border-color: var(--blush-deep); color: var(--blush-text); }
+  .m-dose-btn.is-both {
+    background: linear-gradient(135deg, #D8EBD8 0%, #D8EBD8 48%, #F8CFC6 52%, #F8CFC6 100%);
+    border-color: #B49A8D; color: #3B2820;
+  }
+
+  /* VACCINE REFERENCE TABLE */
+  .ref-section {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1.5px dashed var(--line);
+  }
+  .ref-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ref-head h2 { margin: 0; font-size: 18px; }
+  .ref-edit-hint { font-size: 12px; color: var(--ink-soft); }
+  body.parent-mode .ref-doc-only { display: none !important; }
+  table.ref-table tbody tr.is-editable { cursor: pointer; transition: background 0.12s ease; }
+  table.ref-table tbody tr.is-editable:hover td { background: #F5ECE3; }
+  .ref-edit-btn {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ref-edit-btn:hover { background: #EFE5DA; }
+  .ref-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  table.ref-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 620px;
+  }
+  table.ref-table th {
+    background: #F4EAE0;
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--line);
+  }
+  table.ref-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  table.ref-table tr:last-child td { border-bottom: none; }
+  table.ref-table tr.row-extra td { background: #FFF9F7; }
+
+  .sheet-footer {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-size: 12px; color: var(--ink-soft);
+  }
+
+  /* MODALS */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(58,43,35,0.45);
+    display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 20px; border: 1px solid var(--line);
+    padding: 20px; width: 100%; max-width: 500px; max-height: 92vh; overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.18);
+  }
+  .modal h3 { margin: 0 0 12px; font-size: 17px; }
+  .modal .field { margin-bottom: 10px; }
+  .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  .drug-box {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .drug-box.free-box { background: #F3F9F2; border-color: var(--sage-deep); }
+  .drug-box.paid-box { background: #FDF5F3; border-color: var(--blush-deep); }
+  .drug-box.is-disabled { background: #F1ECE6; border-color: var(--line); opacity: 0.65; }
+
+  /* PARENT READONLY INFO CARD IN MODAL */
+  .parent-info-card {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    margin-bottom: 14px;
+    display: grid;
+    gap: 6px;
+  }
+  .parent-done-box {
+    background: #F4F9F4;
+    border: 1.5px solid var(--sage-deep);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .done-toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    color: var(--sage-text);
+  }
+  .done-toggle-label input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--done-ring);
+    margin: 0;
+  }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--ink); color: #FFFDF9;
+    padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+    opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none; z-index: 60;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* FLOATING CONTACT BUTTON (Parent Mode) */
+  .fab-contact {
+    display: none;
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    z-index: 45;
+    padding: 12px 18px;
+    border-radius: 999px;
+    border: 1.5px solid #D8A99B;
+    background: var(--ink);
+    color: #FFFDF9;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(78, 59, 49, 0.24);
+    align-items: center;
+    gap: 8px;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .fab-contact:hover { background: #3A2B23; transform: translateY(-2px); }
+  body.parent-mode .fab-contact { display: inline-flex; }
+
+  .contact-links {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .contact-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 13px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    font-family: inherit;
+    transition: opacity 0.15s ease, transform 0.12s ease;
+  }
+  .contact-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+  .contact-btn.is-ig {
+    background: linear-gradient(135deg, #F6DCD5 0%, #ECC5BA 100%);
+    border-color: #DCA798;
+    color: #5C2F24;
+  }
+  .contact-btn.is-tg {
+    background: linear-gradient(135deg, #DDEEF7 0%, #CCE4F2 100%);
+    border-color: #A2CBE2;
+    color: #214B63;
+  }
+
+  @media (max-width: 768px) {
+    .wrap { padding: 10px 8px 44px; }
+    .sheet { padding: 14px 10px; border-radius: 18px; }
+    .head-left { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .head-svg { width: 54px; height: 54px; }
+    .sheet-head h1 { font-size: 20px; }
+    .patient-badge { width: 100%; min-width: 0; max-width: none; }
+    .mobile-switch { display: inline-flex; }
+    body.mobile-cards-mode .matrix-scroll,
+    body.mobile-cards-mode .top-scroll-wrap { display: none; }
+    body.mobile-cards-mode .mobile-cards { display: flex; }
+  }
+
+  @media print {
+    @page { size: landscape; margin: 10mm; }
+    body { background: #FFF; }
+    .editor-bar, .parent-toolbar, .mobile-switch, .top-scroll-wrap, .fab-contact, .toast, .modal-bg, .col-grip, .col-add-th, .col-add-td, .ref-doc-only { display: none !important; }
+    .wrap { max-width: 100%; padding: 0; }
+    .sheet { box-shadow: none; border: none; padding: 4px; }
+    .matrix-scroll { overflow: visible !important; }
+    body.mobile-cards-mode .matrix-scroll { display: block !important; }
+    body.mobile-cards-mode .mobile-cards { display: none !important; }
+    table.matrix { min-width: 0; font-size: 9.5px; }
+    table.matrix th.col-name, table.matrix td.col-name { position: static; box-shadow: none; min-width: 135px; }
+    td.cell-slot { height: 50px; }
+    .cell-pill { min-height: 42px; font-size: 10px; }
+    .ref-section { break-before: page; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- DOCTOR EDITOR BAR -->
+  <section class="editor-bar">
+    <div class="editor-bar-top">
+      <h2>✏️ Панель врача · Редактор календаря</h2>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="window.print()">🖨️ PDF / Печать</button>
+        <button class="btn btn-sage btn-sm" onclick="downloadParentHtml()">📥 Скачать файл для родителей (.html)</button>
+        <button class="btn btn-blush btn-sm" onclick="copyShareLink()">🔗 Ссылка для родителей</button>
+        <button class="btn btn-sm" onclick="enterPreviewParentMode()">👁️ Тест режима родителей</button>
+      </div>
+    </div>
+
+    <div class="editor-fields">
+      <div class="field">
+        <label>Имя ребёнка</label>
+        <input id="childName" placeholder="Например: Алиса" oninput="syncMeta()">
+      </div>
+      <div class="field">
+        <label>Дата рождения</label>
+        <input type="date" id="childDob" oninput="syncMeta()">
+      </div>
+      <div class="field">
+        <label>Пол ребёнка</label>
+        <select id="childSex" onchange="onSexChange()">
+          <option value="female">Девочка (ВПЧ — нац. РБ)</option>
+          <option value="male">Мальчик (ВПЧ — сверх)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Комментарий врача</label>
+        <input id="doctorNote" placeholder="Например: догоняющий график с 3 лет" oninput="syncMeta()">
+      </div>
+      <div class="field">
+        <label>Подпись врача</label>
+        <input id="doctorSig" oninput="syncMeta()">
+      </div>
+      <div class="field">
+        <label>Instagram (ник для Директа)</label>
+        <input id="doctorIg" placeholder="doc_bezrukova" oninput="syncMeta()">
+      </div>
+      <div class="field">
+        <label>Telegram (ник для лички)</label>
+        <input id="doctorTg" placeholder="например: doc_bezrukova" oninput="syncMeta()">
+      </div>
+    </div>
+
+    <div class="scale-bar">
+      <div class="btn-row">
+        <button class="btn btn-sage btn-sm" onclick="openColModal(null)">+ Добавить столбец</button>
+        <button class="btn btn-sm" onclick="applyPreset('standard')">📋 Стандарт РБ (с рождения)</button>
+        <button class="btn btn-blush btn-sm" onclick="applyPreset('catchup')">🚀 Догоняющий график (нерегулярный)</button>
+        <button class="btn btn-sm" onclick="openAddRowModal()">+ Своя строка (вакцина)</button>
+      </div>
+      <span class="scale-hint">💡 Перетаскивайте мышкой как сами ячейки прививок, так и <strong>столбцы возрастов за шапку</strong>! Клик по заголовку столбца — переименовать/удалить.</span>
+    </div>
+  </section>
+
+  <!-- PARENT MODE BAR -->
+  <div class="parent-toolbar">
+    <div class="parent-hint">🤍 Нажмите на любую прививку в таблице, чтобы посмотреть препараты или отметить «Выполнено» с датой.</div>
+    <div class="btn-row">
+      <button class="btn btn-sm" id="exitPreviewBtn" style="display:none;" onclick="exitPreviewParentMode()">✏️ Вернуться в редактор врача</button>
+      <button class="btn btn-blush btn-sm" onclick="openContactModal()">💬 Связаться с врачом</button>
+      <button class="btn btn-sm" onclick="window.print()">🖨️ PDF / Печать</button>
+    </div>
+  </div>
+
+  <!-- MAIN DOCUMENT SHEET -->
+  <article class="sheet">
+    <header class="sheet-head">
+      <div class="head-left">
+        <svg class="head-svg" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="48" cy="48" r="44" fill="#F6EAE1"/>
+          <circle cx="34" cy="40" r="18" fill="#DFECE0" opacity="0.9"/>
+          <path d="M48 20L70 28V46C70 61 60 71 48 77C36 71 26 61 26 46V28L48 20Z" fill="#FFFDF9" stroke="#6E5346" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M39 47L45.5 53.5L58 40.5" stroke="#6B916F" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M16 68C21 62 28 60 33 61C30 67 24 70 16 68Z" fill="#DCECD9" stroke="#6E5346" stroke-width="1.5"/>
+          <path d="M80 28C75 34 68 36 63 35C66 29 72 26 80 28Z" fill="#F9DCD5" stroke="#6E5346" stroke-width="1.5"/>
+          <path d="M76 64L77.5 68L81.5 69.5L77.5 71L76 75L74.5 71L70.5 69.5L74.5 68L76 64Z" fill="#DF9E90"/>
+        </svg>
+        <div>
+          <span class="kicker">🌿 Нац. календарь РБ (2025+) · Сверх календаря</span>
+          <h1>Индивидуальный календарь вакцинации</h1>
+          <p>Персональный график прививок с обозначением этапов (V1–V4, RV), бесплатных и платных вакцин и схемы совмещения.</p>
+        </div>
+      </div>
+      <div class="patient-badge" id="patientBadge"></div>
+    </header>
+
+    <div class="legend-row">
+      <div class="legend-chips">
+        <span class="chip chip-nat">🌿 Бесплатно (Нац. календарь РБ)</span>
+        <span class="chip chip-extra">✨ Платно (Сверх календаря)</span>
+        <span class="chip chip-split"><span class="split-swatch"></span> Бесплатно ИЛИ Платно</span>
+        <span class="chip chip-info">🤝 В 1 день · 🗓️ Отдельно · ✓ Дата выполнения</span>
+      </div>
+      <div class="mobile-switch">
+        <button class="btn btn-sm active" id="btnTableView" onclick="setMobileMode(false)">Таблица</button>
+        <button class="btn btn-sm" id="btnCardView" onclick="setMobileMode(true)">Карточки</button>
+      </div>
+    </div>
+
+    <div class="top-scroll-wrap" id="topScrollWrap" aria-label="Горизонтальная прокрутка таблицы">
+      <div class="top-scroll-inner" id="topScrollInner"></div>
+    </div>
+
+    <div class="matrix-scroll" id="matrixScroll">
+      <table class="matrix" id="matrixTable"></table>
+    </div>
+
+    <div class="mobile-cards" id="mobileCards"></div>
+
+    <!-- VACCINE DIRECTORY (Combined Name + Country!) -->
+    <section class="ref-section">
+      <div class="ref-head">
+        <h2>📖 Справочник вакцин (от чего защищает, названия и страна-производитель)</h2>
+        <div class="btn-row ref-doc-only" style="align-items:center;">
+          <span class="ref-edit-hint">Кликните по строке, чтобы отредактировать</span>
+          <button class="btn btn-sage btn-sm" onclick="openAddRowModal()">+ Добавить вакцину</button>
+        </div>
+      </div>
+      <div class="ref-table-wrap">
+        <table class="ref-table" id="refTable"></table>
+      </div>
+    </section>
+
+    <footer class="sheet-footer">
+      <div id="footerSig"></div>
+      <div>План носит информационный характер. Перед каждой прививкой обязателен очный осмотр педиатра.</div>
+    </footer>
+  </article>
+</div>
+
+<!-- DOCTOR CELL EDITOR MODAL -->
+<div class="modal-bg" id="cellModal">
+  <div class="modal">
+    <h3 id="modalHead">Настройка ячейки</h3>
+    <input type="hidden" id="mInfId">
+    <input type="hidden" id="mColKey">
+
+    <div class="modal-row">
+      <div class="field">
+        <label>Этап (V1, V2, RV1...)</label>
+        <input id="mCode" placeholder="V1 / V2 / RV1">
+      </div>
+      <div class="field">
+        <label>Столбец (возраст / визит)</label>
+        <select id="mMoveCol"></select>
+      </div>
+    </div>
+
+    <div class="modal-row">
+      <div class="field">
+        <label>Формат оплаты и цвет ячейки</label>
+        <select id="mPayment" onchange="syncPaymentFields()">
+          <option value="free">🌿 Бесплатно (зелёная)</option>
+          <option value="paid">✨ Платно (розовая)</option>
+          <option value="both">🌗 Бесплатно и платно (диагональ)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Совмещение</label>
+        <select id="mCompat">
+          <option value="together">🤝 В один день</option>
+          <option value="separate">🗓️ Отдельно</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="drug-box free-box" id="freeBoxWrap">
+      <div class="field" style="margin-bottom:0;">
+        <label>🌿 Бесплатный препарат (по календарю в поликлинике)</label>
+        <input id="mFreeDrug" placeholder="Например: Эупента (Ю. Корея) / Превенар 13">
+      </div>
+    </div>
+
+    <div class="drug-box paid-box" id="paidBoxWrap">
+      <div class="field" style="margin-bottom:0;">
+        <label>✨ Платный препарат (альтернатива или сверх календаря)</label>
+        <input id="mPaidDrug" placeholder="Например: Гексаксим (Франция) / Пентаксим">
+      </div>
+    </div>
+
+    <div class="modal-row">
+      <div class="field">
+        <label>Статус выполнения</label>
+        <select id="mStatus" onchange="syncDocStatusDate()">
+          <option value="planned">Запланировано</option>
+          <option value="done">✓ Выполнено</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Фактическая дата</label>
+        <input type="date" id="mDoneDate">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Дополнительный комментарий к визиту</label>
+      <textarea id="mNote" placeholder="Например: интервал не менее 4 недель от предыдущей дозы"></textarea>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn-sm" id="mDelBtn" style="margin-right:auto; color:#9A3828;" onclick="deleteCell()">Очистить ячейку</button>
+      <button class="btn btn-sm" onclick="closeCellModal()">Отмена</button>
+      <button class="btn btn-sm btn-primary" onclick="saveCell()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- PARENT COMPLETION MODAL (Read-only plan + editable Done & Date) -->
+<div class="modal-bg" id="parentModal">
+  <div class="modal">
+    <h3 id="pModalHead">Прививка</h3>
+    <input type="hidden" id="pKey">
+
+    <div class="parent-info-card" id="pInfoCard"></div>
+
+    <div class="parent-done-box">
+      <label class="done-toggle-label">
+        <input type="checkbox" id="pIsDone" onchange="syncParentDoneInput()">
+        <span>Прививка выполнена ✓</span>
+      </label>
+      <div class="field" style="margin-top:12px;">
+        <label>Когда сделали фактически (дата вакцинации)</label>
+        <input type="date" id="pDoneDate">
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>Какую вакцину сделали / комментарий родителя</label>
+        <textarea id="pParentNote" placeholder="Например: сделали Пентаксим (Франция) в медцентре, перенесли спокойно"></textarea>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn-sm" onclick="closeParentModal()">Закрыть</button>
+      <button class="btn btn-sm btn-primary" onclick="saveParentModal()">Сохранить отметку</button>
+    </div>
+  </div>
+</div>
+
+<!-- COLUMN EDITOR MODAL -->
+<div class="modal-bg" id="colModal">
+  <div class="modal">
+    <h3 id="colModalTitle">Столбец временной шкалы</h3>
+    <input type="hidden" id="cIndex">
+    <div class="field">
+      <label>Название столбца (возраст или номер визита)</label>
+      <input id="cLabel" placeholder="Например: 3 года / Визит 1 / 3 г 2 мес">
+    </div>
+    <div class="modal-row">
+      <div class="field">
+        <label>Авто-расчёт (мес. от рождения)</label>
+        <input type="number" id="cMonths" placeholder="Пусто, если своя подпись">
+      </div>
+      <div class="field">
+        <label>Или своя подпись / дата</label>
+        <input id="cCustomSub" placeholder="Напр.: Янв 2027 / Старт">
+      </div>
+    </div>
+    <p style="font-size:12px; color:var(--ink-soft); margin:4px 0 0;">💡 Чтобы поменять столбцы местами, просто перетащите заголовок столбца мышкой прямо в шапке таблицы.</p>
+    <div class="modal-foot">
+      <button class="btn btn-sm" id="cDelBtn" style="color:#9A3828; margin-right:auto;" onclick="deleteColumn()">Удалить столбец</button>
+      <button class="btn btn-sm" onclick="closeColModal()">Отмена</button>
+      <button class="btn btn-sm btn-primary" onclick="saveColumn()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT VACCINE ROW MODAL -->
+<div class="modal-bg" id="rowModal">
+  <div class="modal">
+    <h3 id="rowModalTitle">Вакцина / Инфекция</h3>
+    <input type="hidden" id="rIndex">
+    <div class="modal-row">
+      <div class="field">
+        <label>Название инфекции</label>
+        <input id="rName" placeholder="Например: Гепатит A">
+      </div>
+      <div class="field">
+        <label>Раздел таблицы</label>
+        <select id="rSection">
+          <option value="nat">🌿 Нац. календарь РБ</option>
+          <option value="extra">✨ Сверх календаря</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Краткая подпись в таблице</label>
+      <input id="rSub" placeholder="Например: Хаврикс 720">
+    </div>
+    <div class="field">
+      <label>От чего защищает</label>
+      <textarea id="rProtects" placeholder="Краткое описание для родителей"></textarea>
+    </div>
+    <div class="field">
+      <label>Вакцины (название + страна в одном поле)</label>
+      <textarea id="rVaccines" placeholder="Например: Хаврикс 720 (Бельгия), Аваксим 80 (Франция)"></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-sm" id="rDelBtn" style="margin-right:auto; color:#9A3828;" onclick="deleteRow()">Удалить строку</button>
+      <button class="btn btn-sm" onclick="closeRowModal()">Отмена</button>
+      <button class="btn btn-sm btn-primary" onclick="saveRow()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- FLOATING CONTACT BUTTON FOR PARENTS -->
+<button class="fab-contact" onclick="openContactModal()">💬 Написать врачу</button>
+
+<!-- CONTACT / FEEDBACK MODAL FOR PARENTS -->
+<div class="modal-bg" id="contactModal">
+  <div class="modal">
+    <h3>💬 Обратная связь с педиатром</h3>
+    <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-soft);" id="contactSubtitle"></p>
+    <div class="field">
+      <label>Ваш вопрос (необязательно)</label>
+      <textarea id="contactMsg" placeholder="Напишите ваш вопрос по графику прививок, реакции или выбору вакцины..."></textarea>
+    </div>
+    <div class="contact-links">
+      <button class="contact-btn is-ig" onclick="goContact('ig')">📩 Написать в Директ Instagram</button>
+      <button class="contact-btn is-tg" onclick="goContact('tg')">✈️ Написать в личные сообщения Telegram</button>
+    </div>
+    <p style="margin:10px 0 0; font-size:11.5px; color:var(--ink-soft);">
+      В Telegram ваш текст подставится автоматически. Для Instagram Директ текст скопируется в буфер обмена — просто вставьте его в чат.
+    </p>
+    <div class="modal-foot">
+      <button class="btn btn-sm" onclick="closeContactModal()">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="embeddedPlanScript">
+window.__LOCKED_PARENT_PLAN__ = null;
+</script>
+<script>
+function getStandardCols() {
+  return [
+    { key: '0d', label: '0–5 дн', months: 0, customSub: '' },
+    { key: '2m', label: '2 мес', months: 2, customSub: '' },
+    { key: '3m', label: '3 мес', months: 3, customSub: '' },
+    { key: '4m', label: '4 мес', months: 4, customSub: '' },
+    { key: '6m', label: '6 мес', months: 6, customSub: '' },
+    { key: '9m', label: '9 мес', months: 9, customSub: '' },
+    { key: '12m', label: '12 мес', months: 12, customSub: '' },
+    { key: '15m', label: '15 мес', months: 15, customSub: '' },
+    { key: '18m', label: '18 мес', months: 18, customSub: '' },
+    { key: '6y', label: '6 лет', months: 72, customSub: '' },
+    { key: '7y', label: '7 лет', months: 84, customSub: '' },
+    { key: '11y', label: '11 лет', months: 132, customSub: '' },
+    { key: '16y', label: '16 лет', months: 192, customSub: '' },
+    { key: 'season', label: 'Сезон', months: null, customSub: 'Ежегодно' }
+  ];
+}
+
+function getCatchupCols() {
+  return [
+    { key: 'v1', label: 'Визит 1', months: null, customSub: 'Старт (сейчас)' },
+    { key: 'v2', label: 'Визит 2', months: null, customSub: '+1 мес' },
+    { key: 'v3', label: 'Визит 3', months: null, customSub: '+2 мес' },
+    { key: 'v4', label: 'Визит 4', months: null, customSub: '+3–4 мес' },
+    { key: 'v5', label: 'Визит 5', months: null, customSub: '+6 мес' },
+    { key: 'v6', label: 'Визит 6', months: null, customSub: '+12 мес' },
+    { key: 'v7', label: 'Перед школой', months: null, customSub: '6–7 лет' },
+    { key: 'v8', label: 'Подросток', months: null, customSub: '11–16 лет' }
+  ];
+}
+
+function getDefaultInfections() {
+  return [
+    {
+      id: 'bcg', section: 'nat', name: 'Туберкулёз', sub: 'БЦЖ-М / БЦЖ',
+      protects: 'Тяжёлые формы туберкулёза у младенцев — туберкулёзный менингит (поражение оболочек мозга) и диссеминированный туберкулёз.',
+      vaccines: 'БЦЖ-М (Россия, с 3–5 суток жизни), БЦЖ (Россия / Болгария, с 3–5 суток жизни)'
+    },
+    {
+      id: 'hepb', section: 'nat', name: 'Гепатит B', sub: 'ВГВ',
+      protects: 'Вирусный гепатит B — инфекционное поражение печени с риском перехода в хроническую форму, цирроз и рак печени.',
+      vaccines: 'Эувакс B (Ю. Корея, с рождения), Регевак B (Россия, с рождения), Энджерикс B (Бельгия, с рождения); в составе Гексаксим (Франция, с 6 нед), Инфанрикс Гекса (Бельгия, с 2 мес), Эупента (Ю. Корея, с 6 нед)'
+    },
+    {
+      id: 'pneumo', section: 'nat', name: 'Пневмококковая инфекция', sub: 'В Нац. календаре РБ с 2025 г.',
+      protects: 'Заболевания, вызванные пневмококком (Streptococcus pneumoniae — одним из самых частых и опасных возбудителей): пневмококковая пневмония, пневмококковый острый средний отит, пневмококковый бактериальный менингит и сепсис. От отитов, пневмоний и менингитов, вызванных другими возбудителями, эта вакцина не защищает.',
+      vaccines: 'Превенар 13 (Ирландия / США, с 6 нед), Превенар 20 (Ирландия / США, с 6 нед), Синфлорикс (Бельгия, с 6 нед до 5 лет)'
+    },
+    {
+      id: 'dtap', section: 'nat', name: 'Коклюш, дифтерия, столбняк', sub: 'АКДС / Пентаксим / Гексаксим / Адасель',
+      protects: 'Коклюш (тяжёлый приступообразный кашель, особенно опасный для младенцев; с 2025 г. в РБ добавлен бустер в 6 лет), дифтерия (тяжёлое токсическое поражение горла с риском удушья, поражение сердца и нервной системы), столбняк (тяжёлые мышечные судороги из-за токсина бактерии, попадающей через раны).',
+      vaccines: 'Гексаксим (Франция, с 6 нед), Пентаксим (Франция, с 2 мес), Инфанрикс Гекса (Бельгия, с 2 мес), Эупента (Ю. Корея, с 6 нед), Тетраксим (Франция, с 2 мес), АКДС (Россия, с 2 мес), Адасель (Канада, с 4 лет), Бустрикс (Бельгия, с 4 лет), АД-м / АДС-м (Россия, с 6 лет)'
+    },
+    {
+      id: 'hib', section: 'nat', name: 'Гемофильная инфекция b', sub: 'ХИБ (Hib)',
+      protects: 'Инвазивные инфекции, вызванные именно гемофильной палочкой типа b (Hib): гнойный менингит, эпиглоттит (опасный отёк надгортанника с риском перекрытия дыхательных путей), пневмония и сепсис Hib-этиологии у детей раннего возраста.',
+      vaccines: 'Акт-ХИБ (Франция, с 2 мес), Хиберикс (Бельгия, с 6 нед); чаще в составе Пентаксим (Франция, с 2 мес), Гексаксим (Франция, с 6 нед), Инфанрикс Гекса (Бельгия, с 2 мес), Эупента (Ю. Корея, с 6 нед)'
+    },
+    {
+      id: 'polio', section: 'nat', name: 'Полиомиелит', sub: 'ИПВ',
+      protects: 'Полиомиелит — острое вирусное поражение нервной системы, которое может приводить к необратимым параличам.',
+      vaccines: 'Имовакс Полио (Франция, с 2 мес), Полимилекс (Нидерланды / Россия, с 2 мес); в составе Пентаксим (Франция, с 2 мес), Гексаксим (Франция, с 6 нед), Инфанрикс Гекса (Бельгия, с 2 мес), Тетраксим (Франция, с 2 мес)'
+    },
+    {
+      id: 'mmr', section: 'nat', name: 'Корь, паротит, краснуха', sub: 'КПК',
+      protects: 'Корь (высокозаразная вирусная инфекция с риском пневмонии и энцефалита), эпидемический паротит («свинка» — воспаление слюнных желёз, риск менингита и орхита) и краснуха (особенно опасна для плода при заражении во время беременности).',
+      vaccines: 'Приорикс (Бельгия, с 12 мес), Вактривир (Россия, с 12 мес), M-M-R II (США / Нидерланды, с 12 мес)'
+    },
+    {
+      id: 'hpv', section: 'nat', name: 'ВПЧ (вирус папилломы)', sub: 'Девочки 11 л — нац., мальчики — сверх',
+      protects: 'Онкогенные типы вируса папилломы человека — профилактика рака шейки матки, других ВПЧ-ассоциированных онкозаболеваний (а 4- и 9-валентные вакцины также защищают от аногенитальных бородавок).',
+      vaccines: 'Цеколин (Китай, с 9 лет; бесплатно девочкам 11 лет в РБ), Гардасил 4 (США / Нидерланды, с 9 лет), Гардасил 9 (США / Нидерланды, с 9 лет), Церварикс (Бельгия, с 9 лет)'
+    },
+    {
+      id: 'flu', section: 'nat', name: 'Грипп', sub: 'Ежегодно с 6 мес',
+      protects: 'Актуальные сезонные штаммы вируса гриппа A и B — снижает риск тяжёлого течения, госпитализации и осложнений (гриппозная пневмония, миокардит, отит).',
+      vaccines: 'Ваксигрип Тетра (Франция, с 6 мес), Инфлювак Тетра (Нидерланды, с 6 мес), Ультрикс Квадри (Россия, с 6 мес), Гриппол Плюс (Россия, с 6 мес)'
+    },
+    {
+      id: 'rota', section: 'extra', name: 'Ротавирусная инфекция', sub: 'Капли в рот · старт 6–12 нед',
+      protects: 'Тяжёлый ротавирусный гастроэнтерит (рвота, частая водянистая диарея) и опасное обезвоживание у малышей первого года жизни.',
+      vaccines: 'РотаТек (США, 3 дозы: старт строго в 6–12 нед, завершить до 32 нед), Рота-V-Эйд (Индия, 3 дозы: с 6 нед, завершить до 24 мес)'
+    },
+    {
+      id: 'menacwy', section: 'extra', name: 'Менингококк A, C, W, Y', sub: 'МенКвадфи / Менактра / Нименрикс',
+      protects: 'Молниеносный менингококковый менингит (воспаление оболочек мозга) и менингококцемия (сепсис), вызванные менингококком серогрупп A, C, W, Y.',
+      vaccines: 'МенКвадфи (Франция / США, с 6 нед), Нименрикс (Бельгия, с 6 нед), Менактра (США, с 9 мес)'
+    },
+    {
+      id: 'menb', section: 'extra', name: 'Менингококк группы B', sub: 'Бексеро / Труменба',
+      protects: 'Менингококковый менингит и менингококцемия (сепсис), вызванные менингококком серогруппы B (наиболее частая у детей до 5 лет; в группе риска также подростки и люди с ослабленным иммунитетом).',
+      vaccines: 'Бексеро (Италия / Бельгия, с 2 мес), Труменба (США, с 10 лет)'
+    },
+    {
+      id: 'varicella', section: 'extra', name: 'Ветряная оспа', sub: 'Варилрикс / Варицелла',
+      protects: 'Ветряная оспа и её осложнения: неврологические (менингит, энцефалит, мозжечковая атаксия), ветряночная пневмония, вторичные бактериальные инфекции кожи, а в будущем — снижение риска опоясывающего герпеса.',
+      vaccines: 'Варилрикс (Бельгия, планово с 12 мес; по показаниям с 9 мес), Варицелла (Китай, с 12 мес)'
+    },
+    {
+      id: 'hepa', section: 'extra', name: 'Гепатит A', sub: 'В г. Минске — бесплатно (рег. календарь) / по РБ — платно',
+      protects: 'Острое вирусное поражение печени, вызванное вирусом гепатита A, и связанные с ним тяжёлые гастроэнтериты (тошнота, рвота, интоксикация, желтуха). В г. Минске вакцинация детей входит в региональный календарь и проводится бесплатно.',
+      vaccines: 'Хаврикс 720 (Бельгия, с 12 мес до 15 лет; Хаврикс 1440 с 16 лет), Хеалив (Китай, детская с 1 года до 16 лет), Аваксим 80 (Франция, с 12 мес до 15 лет)'
+    },
+    {
+      id: 'tbe', section: 'extra', name: 'Клещевой энцефалит', sub: 'ТикоВак / Клещ-Э-Вак / ЭнцеВир Нео',
+      protects: 'Вирусный клещевой энцефалит — тяжёлое поражение центральной нервной системы (головного и спинного мозга), передающееся через укус инфицированного клеща (встретить клеща можно не только в лесу, но и в городском парке, сквере или во дворе у дома).',
+      vaccines: 'ТикоВак Джуниор (Австрия, с 1 года до 15 лет; ТикоВак с 16 лет), Клещ-Э-Вак (Россия, с 1 года до 16 лет; взрослая с 16 лет), ЭнцеВир Нео детский (Россия, с 3 до 17 лет)'
+    }
+  ];
+}
+
+function getStandardCells() {
+  return {
+    'bcg|0d': { code: 'V1', payment: 'free', freeDrug: 'БЦЖ-М (Россия)', paidDrug: '', compat: 'separate', status: 'planned', doneDate: '', note: 'На 3–5 сутки в роддоме' },
+    'hepb|0d': { code: 'V1', payment: 'free', freeDrug: 'Эувакс B (Ю. Корея)', paidDrug: '', compat: 'separate', status: 'planned', doneDate: '', note: 'В первые 12 часов жизни' },
+    'hepb|2m': { code: 'V2', payment: 'both', freeDrug: 'Эупента (Ю. Корея)', paidDrug: 'Гексаксим (Франция) / Инфанрикс Гекса', compat: 'together', status: 'planned', doneDate: '', note: 'В составе комплексной вакцины' },
+    'hepb|3m': { code: 'V3', payment: 'both', freeDrug: 'Эупента (Ю. Корея)', paidDrug: 'Гексаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: 'В составе комплексной вакцины' },
+    'hepb|4m': { code: 'V4', payment: 'both', freeDrug: 'Эупента (Ю. Корея)', paidDrug: 'Гексаксим (Франция) / Инфанрикс Гекса', compat: 'together', status: 'planned', doneDate: '', note: 'В составе комплексной вакцины' },
+
+    'pneumo|2m': { code: 'V1', payment: 'free', freeDrug: 'Превенар 13 / Синфлорикс', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: 'Бесплатно с 2025 г.' },
+    'pneumo|4m': { code: 'V2', payment: 'free', freeDrug: 'Превенар 13 / Синфлорикс', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'pneumo|12m': { code: 'RV', payment: 'free', freeDrug: 'Превенар 13 / Синфлорикс', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: 'Закрепляющая 3-я доза' },
+
+    'dtap|2m': { code: 'V1', payment: 'both', freeDrug: 'Эупента (Ю. Корея)', paidDrug: 'Гексаксим / Пентаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'dtap|3m': { code: 'V2', payment: 'both', freeDrug: 'Эупента (Ю. Корея)', paidDrug: 'Гексаксим / Пентаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'dtap|4m': { code: 'V3', payment: 'both', freeDrug: 'Эупента (Ю. Корея)', paidDrug: 'Гексаксим / Пентаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'dtap|18m': { code: 'RV1', payment: 'both', freeDrug: 'АКДС (Россия)', paidDrug: 'Пентаксим / Тетраксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'dtap|6y': { code: 'RV2', payment: 'both', freeDrug: 'Бустер с коклюшем (по календарю РБ)', paidDrug: 'Адасель (Канада) / Бустрикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: 'С 2025 г. с коклюшным компонентом' },
+    'dtap|11y': { code: 'RV3', payment: 'free', freeDrug: 'АД-м (Россия)', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: 'Дифтерия' },
+    'dtap|16y': { code: 'RV4', payment: 'free', freeDrug: 'АДС-м (Россия)', paidDrug: '', compat: 'separate', status: 'planned', doneDate: '', note: 'Дифтерия + столбняк' },
+
+    'hib|2m': { code: 'V1', payment: 'both', freeDrug: 'В составе Эупента', paidDrug: 'В составе Гексаксим / Пентаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'hib|3m': { code: 'V2', payment: 'both', freeDrug: 'В составе Эупента', paidDrug: 'В составе Гексаксим / Пентаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'hib|4m': { code: 'V3', payment: 'both', freeDrug: 'В составе Эупента', paidDrug: 'В составе Гексаксим / Пентаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+
+    'polio|2m': { code: 'V1', payment: 'both', freeDrug: 'ИПВ', paidDrug: 'В составе Гексаксим / Пентаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'polio|3m': { code: 'V2', payment: 'both', freeDrug: 'ИПВ', paidDrug: 'В составе Гексаксим / Пентаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'polio|4m': { code: 'V3', payment: 'both', freeDrug: 'ИПВ', paidDrug: 'В составе Гексаксим / Пентаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'polio|7y': { code: 'RV', payment: 'free', freeDrug: 'Имовакс Полио / Полимилекс', paidDrug: '', compat: 'separate', status: 'planned', doneDate: '', note: '' },
+
+    'mmr|12m': { code: 'V1', payment: 'both', freeDrug: 'Вактривир / Приорикс', paidDrug: 'Приорикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'mmr|6y': { code: 'RV', payment: 'both', freeDrug: 'Вактривир / Приорикс', paidDrug: 'Приорикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+
+    'hpv|11y': { code: 'V1+V2', payment: 'both', freeDrug: 'Цеколин (Китай)', paidDrug: 'Гардасил 4 / Гардасил 9 (США)', compat: 'together', status: 'planned', doneDate: '', note: '2 дозы с интервалом 6 мес' },
+    'flu|6m': { code: 'V1+V2', payment: 'both', freeDrug: 'Гриппол Плюс (Россия)', paidDrug: 'Ваксигрип Тетра / Инфлювак Тетра', compat: 'together', status: 'planned', doneDate: '', note: 'При первой вакцинации до 9 лет — 2 дозы' },
+    'flu|season': { code: 'Ежег.', payment: 'both', freeDrug: 'Гриппол Плюс (Россия)', paidDrug: 'Ваксигрип Тетра (Франция) / Инфлювак', compat: 'together', status: 'planned', doneDate: '', note: 'Ежегодно осенью' },
+
+    'rota|2m': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'РотаТек (США) / Рота-V-Эйд (Индия)', compat: 'together', status: 'planned', doneDate: '', note: 'Капли в рот, старт строго до 12 нед' },
+    'rota|3m': { code: 'V2', payment: 'paid', freeDrug: '', paidDrug: 'РотаТек / Рота-V-Эйд', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'rota|4m': { code: 'V3', payment: 'paid', freeDrug: '', paidDrug: 'РотаТек / Рота-V-Эйд', compat: 'together', status: 'planned', doneDate: '', note: 'Завершить до 32 нед жизни' },
+
+    'menacwy|9m': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'Менактра (США)', compat: 'separate', status: 'planned', doneDate: '', note: '' },
+    'menacwy|12m': { code: 'V2', payment: 'paid', freeDrug: '', paidDrug: 'Менактра (США)', compat: 'separate', status: 'planned', doneDate: '', note: 'Через ≥3 мес после V1' },
+
+    'menb|3m': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'Бексеро (Италия/Бельгия)', compat: 'separate', status: 'planned', doneDate: '', note: '' },
+    'menb|6m': { code: 'V2', payment: 'paid', freeDrug: '', paidDrug: 'Бексеро', compat: 'separate', status: 'planned', doneDate: '', note: '' },
+    'menb|15m': { code: 'RV', payment: 'paid', freeDrug: '', paidDrug: 'Бексеро', compat: 'together', status: 'planned', doneDate: '', note: '' },
+
+    'varicella|12m': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'Варилрикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: 'Можно в 1 день с КПК' },
+    'varicella|18m': { code: 'V2', payment: 'paid', freeDrug: '', paidDrug: 'Варилрикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+
+    'hepa|12m': { code: 'V1', payment: 'both', freeDrug: 'Хеалив / Хаврикс 720 (бесплатно в г. Минске)', paidDrug: 'Хаврикс 720 (Бельгия) / Хеалив (Китай)', compat: 'separate', status: 'planned', doneDate: '', note: 'В г. Минске — бесплатно по рег. календарю; в др. регионах РБ — платно' },
+    'hepa|18m': { code: 'V2', payment: 'both', freeDrug: 'Хеалив / Хаврикс 720 (бесплатно в г. Минске)', paidDrug: 'Хаврикс 720 (Бельгия) / Хеалив (Китай)', compat: 'separate', status: 'planned', doneDate: '', note: 'Через 6–12 мес после V1' },
+
+    'tbe|15m': { code: 'V1+V2', payment: 'paid', freeDrug: '', paidDrug: 'ТикоВак Джуниор (Австрия) / Клещ-Э-Вак', compat: 'together', status: 'planned', doneDate: '', note: 'Старт зимой–весной' },
+    'tbe|season': { code: 'V3/RV', payment: 'paid', freeDrug: '', paidDrug: 'ТикоВак Джуниор / Клещ-Э-Вак', compat: 'separate', status: 'planned', doneDate: '', note: 'V3 через 5–12 мес, далее раз в 3 года' }
+  };
+}
+
+function getCatchupCells() {
+  return {
+    'dtap|v1': { code: 'V1', payment: 'both', freeDrug: 'АКДС + ИПВ', paidDrug: 'Пентаксим / Гексаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: 'Старт догоняющего графика' },
+    'hepb|v1': { code: 'V1', payment: 'both', freeDrug: 'Эувакс B (Ю. Корея)', paidDrug: 'В составе Гексаксим', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'pneumo|v1': { code: 'V1', payment: 'free', freeDrug: 'Превенар 13 (1 доза старше 2 лет)', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'mmr|v1': { code: 'V1', payment: 'both', freeDrug: 'Вактривир', paidDrug: 'Приорикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'dtap|v2': { code: 'V2', payment: 'both', freeDrug: 'АКДС + ИПВ', paidDrug: 'Пентаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: 'Через 1 мес после V1' },
+    'hepb|v2': { code: 'V2', payment: 'free', freeDrug: 'Эувакс B', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: 'Через 1 мес после V1' },
+    'varicella|v2': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'Варилрикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: 'Не ранее 4 нед после КПК' },
+    'dtap|v3': { code: 'V3', payment: 'both', freeDrug: 'АКДС + ИПВ', paidDrug: 'Пентаксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: 'Через 1 мес после V2' },
+    'menacwy|v3': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'Менактра (США)', compat: 'together', status: 'planned', doneDate: '', note: 'Старше 2 лет — 1 доза' },
+    'varicella|v4': { code: 'V2', payment: 'paid', freeDrug: '', paidDrug: 'Варилрикс (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: 'Через ≥6 нед после V1' },
+    'hepa|v4': { code: 'V1', payment: 'paid', freeDrug: '', paidDrug: 'Хаврикс 720 (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'hepb|v5': { code: 'V3', payment: 'free', freeDrug: 'Эувакс B', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: 'Через 6 мес от V1' },
+    'dtap|v6': { code: 'RV1', payment: 'both', freeDrug: 'АКДС', paidDrug: 'Пентаксим / Тетраксим (Франция)', compat: 'together', status: 'planned', doneDate: '', note: 'Через 6–12 мес после V3' },
+    'hepa|v6': { code: 'V2', payment: 'paid', freeDrug: '', paidDrug: 'Хаврикс 720 (Бельгия)', compat: 'together', status: 'planned', doneDate: '', note: '' },
+    'mmr|v7': { code: 'RV', payment: 'free', freeDrug: 'Приорикс / Вактривир', paidDrug: '', compat: 'together', status: 'planned', doneDate: '', note: 'В 6 лет перед школой' }
+  };
+}
+
+let state = {
+  planId: 'plan_default',
+  childName: 'Алиса',
+  childDob: '2026-10-01',
+  childSex: 'female',
+  doctorNote: 'Индивидуальный план на базе Нац. календаря РБ + доп. защита.',
+  doctorSig: 'Анастасия Безрукова · педиатр · @doc_bezrukova',
+  doctorIg: 'doc_bezrukova',
+  doctorTg: 'doc_bezrukova',
+  cols: getStandardCols(),
+  infections: getDefaultInfections(),
+  cells: getStandardCells()
+};
+
+let isStrictParent = false;   // true when opened via #parent=... or downloaded parent HTML
+let isPreviewParent = false;  // true when doctor clicks "Тест режима родителей"
+let dragCellSourceKey = null;
+let dragColSourceIdx = null;
+
+function isParentActive() {
+  return isStrictParent || isPreviewParent;
+}
+
+function encodeState(o) {
+  const bytes = new TextEncoder().encode(JSON.stringify(o));
+  let b = ''; bytes.forEach(x => b += String.fromCharCode(x));
+  return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeState(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+}
+
+function parentProgressKey() {
+  return 'doc_bezrukova_parent_done_' + (state.planId || 'default');
+}
+
+function applySavedParentProgress() {
+  const raw = localStorage.getItem(parentProgressKey());
+  if (!raw) return;
+  try {
+    const map = JSON.parse(raw);
+    Object.keys(map).forEach(k => {
+      if (state.cells[k]) {
+        state.cells[k].status = map[k].status;
+        state.cells[k].doneDate = map[k].doneDate || '';
+        state.cells[k].parentNote = map[k].parentNote || '';
+      }
+    });
+  } catch (e) {}
+}
+
+function persistParentProgress() {
+  const map = {};
+  Object.keys(state.cells).forEach(k => {
+    map[k] = {
+      status: state.cells[k].status,
+      doneDate: state.cells[k].doneDate || '',
+      parentNote: state.cells[k].parentNote || ''
+    };
+  });
+  localStorage.setItem(parentProgressKey(), JSON.stringify(map));
+}
+
+function loadState() {
+  // 1. Check embedded locked plan (downloaded parent HTML file)
+  if (window.__LOCKED_PARENT_PLAN__) {
+    state = JSON.parse(JSON.stringify(window.__LOCKED_PARENT_PLAN__));
+    isStrictParent = true;
+    document.body.classList.add('parent-mode');
+    applySavedParentProgress();
+    return;
+  }
+  // 2. Check #parent= or legacy #plan= URL hash
+  if (location.hash.startsWith('#parent=') || location.hash.startsWith('#plan=')) {
+    const raw = location.hash.startsWith('#parent=') ? location.hash.slice(8) : location.hash.slice(6);
+    try {
+      state = decodeState(raw);
+      isStrictParent = true;
+      document.body.classList.add('parent-mode');
+      applySavedParentProgress();
+      return;
+    } catch (e) {}
+  }
+  // 3. Doctor local storage
+  const saved = localStorage.getItem('doc_bezrukova_matrix_v5');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed.cols && parsed.infections && parsed.cells) state = parsed;
+    } catch (e) {}
+  }
+}
+
+function persist() {
+  if (isStrictParent) {
+    persistParentProgress();
+  } else {
+    localStorage.setItem('doc_bezrukova_matrix_v5', JSON.stringify(state));
+  }
+}
+
+function colSubText(col) {
+  if (col.customSub) return col.customSub;
+  if (!state.childDob || col.months === null || col.months === '' || col.months === undefined) return '';
+  const d = new Date(state.childDob + 'T00:00:00');
+  if (isNaN(d)) return '';
+  d.setMonth(d.getMonth() + Number(col.months));
+  return d.toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' });
+}
+
+function formatDoneShort(dateStr) {
+  if (!dateStr) return '✓ Вып.';
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d)) return '✓ ' + dateStr;
+  return '✓ ' + d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+
+function shortDrugSummary(cell) {
+  if (cell.payment === 'free') return cell.freeDrug || 'Беспл.';
+  if (cell.payment === 'paid') return cell.paidDrug || 'Платно';
+  if (cell.payment === 'both') {
+    if (cell.freeDrug && cell.paidDrug) return cell.freeDrug.split(' ')[0] + ' / ' + cell.paidDrug.split(' ')[0];
+    return cell.freeDrug || cell.paidDrug || 'Беспл./Плат.';
+  }
+  return '';
+}
+
+function syncInputs() {
+  document.getElementById('childName').value = state.childName || '';
+  document.getElementById('childDob').value = state.childDob || '';
+  document.getElementById('childSex').value = state.childSex || 'female';
+  document.getElementById('doctorNote').value = state.doctorNote || '';
+  document.getElementById('doctorSig').value = state.doctorSig || '';
+  document.getElementById('doctorIg').value = state.doctorIg || 'doc_bezrukova';
+  document.getElementById('doctorTg').value = state.doctorTg || '';
+}
+function syncMeta() {
+  if (isParentActive()) return;
+  state.childName = document.getElementById('childName').value;
+  state.childDob = document.getElementById('childDob').value;
+  state.childSex = document.getElementById('childSex').value;
+  state.doctorNote = document.getElementById('doctorNote').value;
+  state.doctorSig = document.getElementById('doctorSig').value;
+  state.doctorIg = document.getElementById('doctorIg').value.replace(/^@/, '').trim();
+  state.doctorTg = document.getElementById('doctorTg').value.replace(/^@/, '').trim();
+  persist();
+  renderAll();
+}
+function onSexChange() {
+  if (isParentActive()) return;
+  state.childSex = document.getElementById('childSex').value;
+  const hpvKey = Object.keys(state.cells).find(k => k.startsWith('hpv|'));
+  if (hpvKey && state.cells[hpvKey]) {
+    if (state.childSex === 'male') {
+      state.cells[hpvKey].payment = 'paid';
+      state.cells[hpvKey].freeDrug = '';
+      if (!state.cells[hpvKey].paidDrug) state.cells[hpvKey].paidDrug = 'Гардасил 4 / Гардасил 9 (США)';
+    } else {
+      state.cells[hpvKey].payment = 'both';
+      state.cells[hpvKey].freeDrug = 'Цеколин (Китай)';
+      if (!state.cells[hpvKey].paidDrug) state.cells[hpvKey].paidDrug = 'Гардасил 4 / Гардасил 9 (США)';
+    }
+  }
+  persist();
+  renderAll();
+}
+
+function applyPreset(type) {
+  if (isParentActive()) return;
+  if (type === 'catchup') {
+    if (!confirm('Переключить временную шкалу на гибкий догоняющий график (Визит 1, Визит 2…)?')) return;
+    state.planId = 'plan_' + Date.now();
+    state.cols = getCatchupCols();
+    state.infections = getDefaultInfections();
+    state.cells = getCatchupCells();
+    state.doctorNote = 'Индивидуальный догоняющий график вакцинации.';
+  } else {
+    if (!confirm('Сбросить к стандартному календарю РБ (с рождения)?')) return;
+    state.planId = 'plan_' + Date.now();
+    state.cols = getStandardCols();
+    state.infections = getDefaultInfections();
+    state.cells = getStandardCells();
+    state.doctorNote = 'Индивидуальный план на базе Нац. календаря РБ + доп. защита.';
+  }
+  syncInputs();
+  persist();
+  renderAll();
+  toast(type === 'catchup' ? 'Загружен догоняющий график' : 'Загружен стандарт РБ');
+}
+
+function renderHeader() {
+  const dobFmt = state.childDob ? new Date(state.childDob + 'T00:00:00').toLocaleDateString('ru-RU') : '—';
+  const doneCount = Object.values(state.cells).filter(c => c.status === 'done').length;
+  const totalCount = Object.keys(state.cells).length;
+  document.getElementById('patientBadge').innerHTML = `
+    <div><strong>Ребёнок:</strong> ${esc(state.childName || 'Не указано')} (${state.childSex === 'male' ? 'мальчик' : 'девочка'})</div>
+    <div><strong>Дата рождения:</strong> ${dobFmt} · <strong>Выполнено:</strong> ${doneCount} из ${totalCount}</div>
+    ${state.doctorNote ? `<div style="color:var(--ink-soft); margin-top:4px;">${esc(state.doctorNote)}</div>` : ''}
+  `;
+  document.getElementById('footerSig').textContent = state.doctorSig || 'Анастасия Безрукова · @doc_bezrukova';
+}
+
+function renderMatrix() {
+  const pMode = isParentActive();
+  let html = `<thead>
+    <tr class="age-row">
+      <th class="col-name">Инфекция / Вакцина</th>
+      ${state.cols.map((c, idx) => {
+        const colDnd = pMode ? '' : `draggable="true" ondragstart="onColDragStart(event,${idx})" ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)" ondrop="onColDrop(event,${idx})"`;
+        return `
+        <th class="col-header-edit" ${colDnd} onclick="${pMode ? '' : `openColModal(${idx})`}" title="${pMode ? '' : 'Перетащите мышкой для смены порядка или нажмите для переименования'}">
+          <span class="col-grip">⋮⋮</span>
+          ${esc(c.label)}
+          <span class="age-subdate">${esc(colSubText(c))}</span>
+        </th>`;
+      }).join('')}
+      <th class="col-add-th" onclick="openColModal(null)" title="Добавить новый столбец (возраст или визит)">+</th>
+    </tr>
+  </thead><tbody>`;
+
+  const renderGroup = (sec, title) => {
+    const rows = state.infections.map((inf, idx) => ({ inf, idx })).filter(x => x.inf.section === sec);
+    if (!rows.length) return;
+    html += `<tr class="section-divider is-${sec}"><td colspan="${state.cols.length + 2}">${title}</td></tr>`;
+    rows.forEach(({ inf, idx }) => {
+      html += `<tr>
+        <td class="col-name" style="cursor:${pMode ? 'default' : 'pointer'}" onclick="${pMode ? '' : `openEditRowModal(${idx})`}" title="${pMode ? '' : 'Нажмите, чтобы редактировать описание вакцины'}">
+          <span class="inf-title">${esc(inf.name)}</span>
+          <span class="inf-sub">${esc(inf.sub)}</span>
+        </td>`;
+      state.cols.forEach(c => {
+        const key = inf.id + '|' + c.key;
+        const cell = state.cells[key];
+        const dndAttrs = pMode ? '' : `ondragover="onCellDragOver(event)" ondragleave="onCellDragLeave(event)" ondrop="onCellDrop(event,'${inf.id}','${c.key}')"`;
+        if (cell) {
+          const pay = cell.payment || 'free';
+          const icon = cell.compat === 'together' ? '🤝' : '🗓️';
+          const drugTxt = shortDrugSummary(cell);
+          const tipParts = [
+            cell.freeDrug ? '🌿 Бесплатно: ' + cell.freeDrug : '',
+            cell.paidDrug ? '✨ Платно: ' + cell.paidDrug : '',
+            cell.note || '',
+            cell.status === 'done' ? ('Выполнено: ' + (cell.doneDate || 'да')) : '',
+            cell.parentNote ? ('Сделали: ' + cell.parentNote) : ''
+          ].filter(Boolean);
+          html += `<td class="cell-slot" ${dndAttrs} title="${esc(tipParts.join(' · '))}" onclick="onCellClick('${inf.id}','${c.key}')">
+            <div class="cell-pill is-${pay} ${cell.status === 'done' ? 'is-done' : ''}" draggable="${!pMode}" ondragstart="onPillDragStart(event,'${inf.id}','${c.key}')">
+              <span class="pill-code">${esc(cell.code)} <span style="font-weight:600; font-size:10px;">${icon}</span></span>
+              ${cell.status === 'done'
+                ? `<span class="done-date-badge">${esc(formatDoneShort(cell.doneDate))}</span>${cell.parentNote ? `<span class="drug-mini">${esc(cell.parentNote)}</span>` : ''}`
+                : (drugTxt ? `<span class="drug-mini">${esc(drugTxt)}</span>` : '')
+              }
+            </div>
+          </td>`;
+        } else {
+          html += `<td class="cell-slot is-empty" ${dndAttrs} onclick="onCellClick('${inf.id}','${c.key}')"></td>`;
+        }
+      });
+      html += `<td class="col-add-td"></td></tr>`;
+    });
+  };
+
+  renderGroup('nat', '🌿 Национальный календарь профилактических прививок Республики Беларусь (с 2025 г.)');
+  renderGroup('extra', '✨ Сверх Национального календаря РБ (дополнительная защита)');
+  html += `</tbody>`;
+  document.getElementById('matrixTable').innerHTML = html;
+}
+
+/* COLUMN HEADER DRAG & DROP */
+function onColDragStart(e, idx) {
+  dragColSourceIdx = idx;
+  dragCellSourceKey = null;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/col-idx', String(idx));
+}
+function onColDragOver(e) {
+  if (dragColSourceIdx === null) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  e.currentTarget.classList.add('col-drag-over');
+}
+function onColDragLeave(e) {
+  e.currentTarget.classList.remove('col-drag-over');
+}
+function onColDrop(e, targetIdx) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('col-drag-over');
+  if (dragColSourceIdx === null || dragColSourceIdx === targetIdx) {
+    dragColSourceIdx = null;
+    return;
+  }
+  const moved = state.cols.splice(dragColSourceIdx, 1)[0];
+  state.cols.splice(targetIdx, 0, moved);
+  dragColSourceIdx = null;
+  persist();
+  renderAll();
+  toast('Порядок столбцов обновлён');
+}
+
+/* CELL PILL DRAG & DROP */
+function onPillDragStart(e, infId, colKey) {
+  e.stopPropagation();
+  dragColSourceIdx = null;
+  dragCellSourceKey = infId + '|' + colKey;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/cell-key', dragCellSourceKey);
+}
+function onCellDragOver(e) {
+  if (dragColSourceIdx !== null) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  e.currentTarget.classList.add('drag-over');
+}
+function onCellDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+function onCellDrop(e, targetInfId, targetColKey) {
+  if (dragColSourceIdx !== null) return;
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const srcKey = dragCellSourceKey || e.dataTransfer.getData('text/cell-key');
+  const dstKey = targetInfId + '|' + targetColKey;
+  dragCellSourceKey = null;
+  if (!srcKey || srcKey === dstKey || !state.cells[srcKey]) return;
+
+  const srcData = state.cells[srcKey];
+  const dstData = state.cells[dstKey];
+  state.cells[dstKey] = srcData;
+  if (dstData) {
+    state.cells[srcKey] = dstData;
+    toast('Ячейки поменяны местами');
+  } else {
+    delete state.cells[srcKey];
+    toast('Прививка перенесена');
+  }
+  persist();
+  renderAll();
+}
+
+function renderMobileCards() {
+  const root = document.getElementById('mobileCards');
+  root.innerHTML = state.infections.map(inf => {
+    const doses = state.cols.map(c => ({ col: c, cell: state.cells[inf.id + '|' + c.key] })).filter(x => x.cell);
+    return `<div class="m-card is-${inf.section}">
+      <div class="m-card-head">
+        <div><strong>${esc(inf.name)}</strong> <span style="font-size:11.5px; color:var(--ink-soft);">(${esc(inf.sub)})</span></div>
+        <span class="chip chip-${inf.section}" style="font-size:10px; padding:2px 7px;">${inf.section === 'nat' ? 'Нац. РБ' : 'Сверх'}</span>
+      </div>
+      <div class="m-doses">
+        ${doses.length ? doses.map(x => {
+          const pay = x.cell.payment || 'free';
+          return `<button class="m-dose-btn is-${pay}" onclick="onCellClick('${inf.id}','${x.col.key}')">
+            ${esc(x.col.label)}: <strong>${esc(x.cell.code)}</strong> ${x.cell.compat === 'together' ? '🤝' : '🗓️'}
+            <span style="display:block; font-size:10.5px; font-weight:600; margin-top:2px;">
+              ${x.cell.status === 'done' ? esc(formatDoneShort(x.cell.doneDate)) : esc(shortDrugSummary(x.cell))}
+            </span>
+          </button>`;
+        }).join('') : '<span style="font-size:12px; color:var(--ink-soft);">Не запланировано</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRefTable() {
+  const pMode = isParentActive();
+  document.getElementById('refTable').innerHTML = `
+    <thead>
+      <tr>
+        <th style="width:18%;">Инфекция</th>
+        <th style="width:11%;">Категория</th>
+        <th style="width:32%;">От чего защищает</th>
+        <th style="width:${pMode ? '39%' : '33%'};">Вакцины (название + страна-производитель)</th>
+        ${pMode ? '' : '<th class="ref-doc-only" style="width:6%; text-align:center;">Правка</th>'}
+      </tr>
+    </thead>
+    <tbody>
+      ${state.infections.map((inf, idx) => `<tr class="${inf.section === 'extra' ? 'row-extra' : ''} ${pMode ? '' : 'is-editable'}" ${pMode ? '' : `onclick="openEditRowModal(${idx})" title="Нажмите, чтобы отредактировать"`}>
+        <td><strong>${esc(inf.name)}</strong></td>
+        <td><span class="chip chip-${inf.section}" style="font-size:10.5px; padding:2px 8px;">${inf.section === 'nat' ? 'Нац. РБ' : 'Сверх'}</span></td>
+        <td>${esc(inf.protects)}</td>
+        <td>${esc(inf.vaccines)}</td>
+        ${pMode ? '' : `<td class="ref-doc-only" style="text-align:center;"><button class="ref-edit-btn" onclick="event.stopPropagation(); openEditRowModal(${idx})" title="Редактировать">✏️</button></td>`}
+      </tr>`).join('')}
+    </tbody>
+  `;
+}
+
+/* CELL CLICK DISPATCHER */
+function onCellClick(infId, colKey) {
+  if (isParentActive()) {
+    openParentModal(infId, colKey);
+  } else {
+    openDoctorCellModal(infId, colKey);
+  }
+}
+
+/* DOCTOR CELL MODAL */
+function syncPaymentFields() {
+  const pay = document.getElementById('mPayment').value;
+  const freeInp = document.getElementById('mFreeDrug');
+  const paidInp = document.getElementById('mPaidDrug');
+  const freeBox = document.getElementById('freeBoxWrap');
+  const paidBox = document.getElementById('paidBoxWrap');
+
+  const canFree = (pay === 'free' || pay === 'both');
+  const canPaid = (pay === 'paid' || pay === 'both');
+
+  freeInp.disabled = !canFree;
+  paidInp.disabled = !canPaid;
+  freeBox.classList.toggle('is-disabled', !canFree);
+  paidBox.classList.toggle('is-disabled', !canPaid);
+}
+
+function syncDocStatusDate() {
+  const isDone = document.getElementById('mStatus').value === 'done';
+  const dateInp = document.getElementById('mDoneDate');
+  dateInp.disabled = !isDone;
+  if (isDone && !dateInp.value) {
+    dateInp.value = new Date().toISOString().slice(0, 10);
+  }
+}
+
+function openDoctorCellModal(infId, colKey) {
+  const key = infId + '|' + colKey;
+  const cell = state.cells[key];
+  const inf = state.infections.find(i => i.id === infId);
+  const col = state.cols.find(c => c.key === colKey);
+
+  document.getElementById('modalHead').textContent = `${inf.name} · ${col.label}`;
+  document.getElementById('mInfId').value = infId;
+  document.getElementById('mColKey').value = colKey;
+
+  const moveSel = document.getElementById('mMoveCol');
+  moveSel.innerHTML = state.cols.map(c => `<option value="${c.key}">${esc(c.label)}</option>`).join('');
+  moveSel.value = colKey;
+
+  const defaultPay = inf.section === 'nat' ? 'free' : 'paid';
+  document.getElementById('mCode').value = cell ? cell.code : 'V1';
+  document.getElementById('mPayment').value = cell ? (cell.payment || defaultPay) : defaultPay;
+  document.getElementById('mFreeDrug').value = cell ? (cell.freeDrug || '') : '';
+  document.getElementById('mPaidDrug').value = cell ? (cell.paidDrug || '') : '';
+  document.getElementById('mCompat').value = cell ? cell.compat : 'together';
+  document.getElementById('mStatus').value = cell ? cell.status : 'planned';
+  document.getElementById('mDoneDate').value = cell ? (cell.doneDate || '') : '';
+  document.getElementById('mNote').value = cell ? (cell.note || '') : '';
+  document.getElementById('mDelBtn').style.display = cell ? 'inline-flex' : 'none';
+
+  syncPaymentFields();
+  syncDocStatusDate();
+  document.getElementById('cellModal').classList.add('open');
+}
+
+function closeCellModal() { document.getElementById('cellModal').classList.remove('open'); }
+
+function saveCell() {
+  const infId = document.getElementById('mInfId').value;
+  const oldCol = document.getElementById('mColKey').value;
+  const newCol = document.getElementById('mMoveCol').value;
+  const pay = document.getElementById('mPayment').value;
+  const status = document.getElementById('mStatus').value;
+
+  const payload = {
+    code: document.getElementById('mCode').value.trim() || 'V1',
+    payment: pay,
+    freeDrug: (pay === 'free' || pay === 'both') ? document.getElementById('mFreeDrug').value.trim() : '',
+    paidDrug: (pay === 'paid' || pay === 'both') ? document.getElementById('mPaidDrug').value.trim() : '',
+    compat: document.getElementById('mCompat').value,
+    status: status,
+    doneDate: status === 'done' ? document.getElementById('mDoneDate').value : '',
+    note: document.getElementById('mNote').value.trim()
+  };
+
+  if (oldCol !== newCol) delete state.cells[infId + '|' + oldCol];
+  state.cells[infId + '|' + newCol] = payload;
+  persist();
+  closeCellModal();
+  renderAll();
+  toast('Ячейка сохранена');
+}
+
+function deleteCell() {
+  delete state.cells[document.getElementById('mInfId').value + '|' + document.getElementById('mColKey').value];
+  persist();
+  closeCellModal();
+  renderAll();
+  toast('Ячейка очищена');
+}
+
+/* PARENT MODAL (STRICTLY READ-ONLY PLAN + DONE/DATE EDITABLE) */
+function openParentModal(infId, colKey) {
+  const key = infId + '|' + colKey;
+  const cell = state.cells[key];
+  if (!cell) return;
+  const inf = state.infections.find(i => i.id === infId);
+  const col = state.cols.find(c => c.key === colKey);
+
+  document.getElementById('pModalHead').textContent = `${inf.name} (${cell.code})`;
+  document.getElementById('pKey').value = key;
+
+  const payNames = { free: '🌿 Бесплатно (по Нац. календарю РБ)', paid: '✨ Платно (сверх календаря)', both: '🌗 Можно бесплатно или платно (на выбор)' };
+  let infoHtml = `
+    <div><strong>Возраст / визит:</strong> ${esc(col.label)} ${colSubText(col) ? '(' + esc(colSubText(col)) + ')' : ''}</div>
+    <div><strong>Формат:</strong> ${payNames[cell.payment || 'free']}</div>
+    <div><strong>Совмещение:</strong> ${cell.compat === 'together' ? '🤝 Можно сделать в один день с другими прививками визита' : '🗓️ Проводится отдельным визитом'}</div>
+  `;
+  if (cell.freeDrug && (cell.payment === 'free' || cell.payment === 'both')) {
+    infoHtml += `<div><strong>🌿 Бесплатный препарат:</strong> ${esc(cell.freeDrug)}</div>`;
+  }
+  if (cell.paidDrug && (cell.payment === 'paid' || cell.payment === 'both')) {
+    infoHtml += `<div><strong>✨ Платный препарат:</strong> ${esc(cell.paidDrug)}</div>`;
+  }
+  if (cell.note) {
+    infoHtml += `<div><strong>Комментарий врача:</strong> ${esc(cell.note)}</div>`;
+  }
+  document.getElementById('pInfoCard').innerHTML = infoHtml;
+
+  const isDone = cell.status === 'done';
+  document.getElementById('pIsDone').checked = isDone;
+  document.getElementById('pDoneDate').value = cell.doneDate || (isDone ? new Date().toISOString().slice(0, 10) : '');
+  document.getElementById('pParentNote').value = cell.parentNote || '';
+  syncParentDoneInput();
+
+  document.getElementById('parentModal').classList.add('open');
+}
+
+function syncParentDoneInput() {
+  const checked = document.getElementById('pIsDone').checked;
+  const inp = document.getElementById('pDoneDate');
+  const noteInp = document.getElementById('pParentNote');
+  inp.disabled = !checked;
+  noteInp.disabled = !checked;
+  if (checked && !inp.value) {
+    inp.value = new Date().toISOString().slice(0, 10);
+  }
+}
+
+function closeParentModal() { document.getElementById('parentModal').classList.remove('open'); }
+
+function saveParentModal() {
+  const key = document.getElementById('pKey').value;
+  const cell = state.cells[key];
+  if (!cell) return;
+  const checked = document.getElementById('pIsDone').checked;
+  cell.status = checked ? 'done' : 'planned';
+  cell.doneDate = checked ? document.getElementById('pDoneDate').value : '';
+  cell.parentNote = checked ? document.getElementById('pParentNote').value.trim() : '';
+  persist();
+  closeParentModal();
+  renderAll();
+  toast(checked ? 'Отмечено как выполненное ✓' : 'Отметка снята');
+}
+
+/* COLUMN MODAL */
+function openColModal(idx) {
+  if (isParentActive()) return;
+  const isNew = idx === null;
+  document.getElementById('colModalTitle').textContent = isNew ? 'Добавить столбец шкалы' : 'Редактировать столбец';
+  document.getElementById('cIndex').value = isNew ? '' : idx;
+  if (isNew) {
+    document.getElementById('cLabel').value = '';
+    document.getElementById('cMonths').value = '';
+    document.getElementById('cCustomSub').value = '';
+  } else {
+    const col = state.cols[idx];
+    document.getElementById('cLabel').value = col.label;
+    document.getElementById('cMonths').value = col.months !== null && col.months !== undefined ? col.months : '';
+    document.getElementById('cCustomSub').value = col.customSub || '';
+  }
+  document.getElementById('cDelBtn').style.display = (!isNew && state.cols.length > 1) ? 'inline-flex' : 'none';
+  document.getElementById('colModal').classList.add('open');
+}
+function closeColModal() { document.getElementById('colModal').classList.remove('open'); }
+function saveColumn() {
+  const idxStr = document.getElementById('cIndex').value;
+  const label = document.getElementById('cLabel').value.trim() || 'Новый визит';
+  const mVal = document.getElementById('cMonths').value;
+  const months = mVal === '' ? null : Number(mVal);
+  const customSub = document.getElementById('cCustomSub').value.trim();
+
+  if (idxStr === '') {
+    state.cols.push({ key: 'c_' + Date.now(), label, months, customSub });
+  } else {
+    const i = Number(idxStr);
+    state.cols[i].label = label;
+    state.cols[i].months = months;
+    state.cols[i].customSub = customSub;
+  }
+  persist();
+  closeColModal();
+  renderAll();
+  toast('Шкала обновлена');
+}
+function deleteColumn() {
+  const i = Number(document.getElementById('cIndex').value);
+  const col = state.cols[i];
+  if (!confirm(`Удалить столбец «${col.label}» и его ячейки?`)) return;
+  Object.keys(state.cells).forEach(k => { if (k.endsWith('|' + col.key)) delete state.cells[k]; });
+  state.cols.splice(i, 1);
+  persist();
+  closeColModal();
+  renderAll();
+  toast('Столбец удалён');
+}
+
+/* ROW MODAL */
+function openAddRowModal() {
+  if (isParentActive()) return;
+  document.getElementById('rowModalTitle').textContent = 'Добавить вакцину в календарь';
+  document.getElementById('rIndex').value = '';
+  document.getElementById('rName').value = '';
+  document.getElementById('rSection').value = 'extra';
+  document.getElementById('rSub').value = '';
+  document.getElementById('rProtects').value = '';
+  document.getElementById('rVaccines').value = '';
+  document.getElementById('rDelBtn').style.display = 'none';
+  document.getElementById('rowModal').classList.add('open');
+}
+function openEditRowModal(idx) {
+  if (isParentActive()) return;
+  const inf = state.infections[idx];
+  document.getElementById('rowModalTitle').textContent = 'Редактировать описание вакцины';
+  document.getElementById('rIndex').value = idx;
+  document.getElementById('rName').value = inf.name;
+  document.getElementById('rSection').value = inf.section;
+  document.getElementById('rSub').value = inf.sub;
+  document.getElementById('rProtects').value = inf.protects;
+  document.getElementById('rVaccines').value = inf.vaccines;
+  document.getElementById('rDelBtn').style.display = 'inline-flex';
+  document.getElementById('rowModal').classList.add('open');
+}
+function closeRowModal() { document.getElementById('rowModal').classList.remove('open'); }
+function saveRow() {
+  const idxStr = document.getElementById('rIndex').value;
+  const payload = {
+    id: idxStr === '' ? ('inf_' + Date.now()) : state.infections[Number(idxStr)].id,
+    name: document.getElementById('rName').value.trim() || 'Новая вакцина',
+    section: document.getElementById('rSection').value,
+    sub: document.getElementById('rSub').value.trim(),
+    protects: document.getElementById('rProtects').value.trim(),
+    vaccines: document.getElementById('rVaccines').value.trim()
+  };
+  if (idxStr === '') state.infections.push(payload);
+  else state.infections[Number(idxStr)] = payload;
+  persist();
+  closeRowModal();
+  renderAll();
+  toast('Строка сохранена');
+}
+function deleteRow() {
+  const idx = Number(document.getElementById('rIndex').value);
+  const inf = state.infections[idx];
+  if (!confirm(`Удалить строку «${inf.name}»?`)) return;
+  Object.keys(state.cells).forEach(k => { if (k.startsWith(inf.id + '|')) delete state.cells[k]; });
+  state.infections.splice(idx, 1);
+  persist();
+  closeRowModal();
+  renderAll();
+  toast('Строка удалена');
+}
+
+/* PARENT PREVIEW & EXPORT */
+function enterPreviewParentMode() {
+  isPreviewParent = true;
+  document.body.classList.add('parent-mode');
+  document.getElementById('exitPreviewBtn').style.display = 'inline-flex';
+  renderAll();
+}
+function exitPreviewParentMode() {
+  isPreviewParent = false;
+  document.body.classList.remove('parent-mode');
+  document.getElementById('exitPreviewBtn').style.display = 'none';
+  renderAll();
+}
+
+function copyShareLink() {
+  if (!state.planId || state.planId === 'plan_default') state.planId = 'plan_' + Date.now();
+  const url = location.href.split('#')[0] + '#parent=' + encodeState(state);
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Ссылка для родителей скопирована!'));
+  else prompt('Скопируйте ссылку для родителей:', url);
+}
+
+function downloadParentHtml() {
+  if (!state.planId || state.planId === 'plan_default') state.planId = 'plan_' + Date.now();
+  const docClone = document.documentElement.outerHTML;
+  const safeJson = JSON.stringify(state).replace(/<\//g, '<\\/');
+  const lockedHtml = '<!DOCTYPE html>\n' + docClone.replace(
+    'window.__LOCKED_PARENT_PLAN__ = null;',
+    'window.__LOCKED_PARENT_PLAN__ = ' + safeJson + ';'
+  );
+  const blob = new Blob([lockedHtml], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  const cleanName = (state.childName || 'ребенка').replace(/[^a-zA-Zа-яА-ЯёЁ0-9_-]/g, '_');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Календарь_вакцинации_${cleanName}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+  toast('Файл для родителей скачан!');
+}
+
+/* CONTACT MODAL */
+function openContactModal() {
+  const sig = state.doctorSig || 'Анастасия Безрукова · @doc_bezrukova';
+  document.getElementById('contactSubtitle').textContent = `${sig}. Выберите удобный мессенджер, чтобы написать в личные сообщения:`;
+  const msgEl = document.getElementById('contactMsg');
+  if (!msgEl.value.trim() && state.childName) {
+    msgEl.placeholder = `Здравствуйте! Вопрос по календарю прививок (${state.childName})...`;
+  }
+  document.getElementById('contactModal').classList.add('open');
+}
+function closeContactModal() {
+  document.getElementById('contactModal').classList.remove('open');
+}
+function goContact(channel) {
+  const msg = document.getElementById('contactMsg').value.trim();
+  if (channel === 'ig') {
+    const ig = (state.doctorIg || 'doc_bezrukova').replace(/^@/, '').trim();
+    if (msg && navigator.clipboard) {
+      navigator.clipboard.writeText(msg).catch(() => {});
+      toast('Текст скопирован — вставьте в Директ');
+    }
+    window.open('https://ig.me/m/' + encodeURIComponent(ig), '_blank', 'noopener');
+  } else if (channel === 'tg') {
+    const tg = (state.doctorTg || '').replace(/^@/, '').trim();
+    if (!tg) {
+      toast('Укажите ваш ник Telegram в панели врача');
+      return;
+    }
+    const baseUrl = 'https://t.me/' + encodeURIComponent(tg);
+    const finalUrl = msg ? (baseUrl + '?text=' + encodeURIComponent(msg)) : baseUrl;
+    window.open(finalUrl, '_blank', 'noopener');
+  }
+}
+
+function setMobileMode(cards) {
+  document.body.classList.toggle('mobile-cards-mode', cards);
+  document.getElementById('btnTableView').classList.toggle('active', !cards);
+  document.getElementById('btnCardView').classList.toggle('active', cards);
+}
+
+function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2300);
+}
+
+function syncTopScrollWidth() {
+  const tbl = document.getElementById('matrixTable');
+  const inner = document.getElementById('topScrollInner');
+  const topW = document.getElementById('topScrollWrap');
+  const botW = document.getElementById('matrixScroll');
+  if (!tbl || !inner || !topW || !botW) return;
+  inner.style.width = tbl.scrollWidth + 'px';
+  topW.style.display = tbl.scrollWidth > botW.clientWidth + 2 ? 'block' : 'none';
+}
+
+(function initScrollSync() {
+  let syncing = false;
+  const topW = document.getElementById('topScrollWrap');
+  const botW = document.getElementById('matrixScroll');
+  if (topW && botW) {
+    topW.addEventListener('scroll', () => {
+      if (syncing) return;
+      syncing = true;
+      botW.scrollLeft = topW.scrollLeft;
+      syncing = false;
+    });
+    botW.addEventListener('scroll', () => {
+      if (syncing) return;
+      syncing = true;
+      topW.scrollLeft = botW.scrollLeft;
+      syncing = false;
+    });
+    window.addEventListener('resize', syncTopScrollWidth);
+  }
+})();
+
+function renderAll() {
+  renderHeader();
+  renderMatrix();
+  renderMobileCards();
+  renderRefTable();
+  requestAnimationFrame(syncTopScrollWidth);
+}
+
+loadState();
+syncInputs();
+renderAll();
+</script>
+</body>
+</html>
